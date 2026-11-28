@@ -45,7 +45,7 @@
       "Only posted payroll counts toward tax; drafts stay out of the computation until they are reviewed.",
       "Encrypted database on the computer, with separate sign-in accounts and an audit trail."
     ],
-    "assetPattern": "\\.(exe|msi|dmg|zip)$",
+    "assetPattern": "\\.(exe|msi|dmg)$",
     "stack": [
       "Electron",
       "Node.js",
@@ -102,7 +102,7 @@
       "Draft financial performance and position reports, cash movement classification and Excel working papers.",
       "COA Submissions: report checklist by office, pre-checks on uploaded files, review and approval before COA can download."
     ],
-    "assetPattern": "\\.(exe|msi|dmg|zip)$"
+    "assetPattern": "\\.(exe|msi|dmg)$"
   },
   {
     "id": "school-fund-planner",
@@ -131,7 +131,7 @@
       "Excel reports: SOB (MOOE alignment and January to December sheets) and APP, with signatories.",
       "Updates: Help > Check for Updates."
     ],
-    "assetPattern": ".(exe|msi|dmg|zip)$"
+    "assetPattern": "\\.(exe|msi|dmg)$"
   },
   {
     "id": "iswabe",
@@ -179,7 +179,7 @@
       "Can pick up files automatically from a chosen folder each time the app opens.",
       "Search, filter and export results to CSV."
     ],
-    "assetPattern": "\\.(exe|msi|dmg|zip)$",
+    "assetPattern": "\\.(exe|msi|dmg)$",
     "stack": [
       "Electron",
       "React",
@@ -242,7 +242,7 @@
       "NOSSI and NOSA views with Excel downloads.",
       "Assign and reassign school staff while keeping their history."
     ],
-    "assetPattern": "\\.(exe|msi|dmg|zip)$",
+    "assetPattern": "\\.(exe|msi|dmg)$",
     "stack": [
       "Electron",
       "React",
@@ -296,7 +296,7 @@
       "CSC Form 48 Daily Time Record printing and PDF export.",
       "Local user accounts, backup and restore, and automatic updates."
     ],
-    "assetPattern": "\\.(exe|msi|dmg|zip)$",
+    "assetPattern": "\\.(exe|msi|dmg)$",
     "stack": [
       "Electron",
       "React",
@@ -360,7 +360,7 @@
         "note": "Smaller download without songs. Add your own song folders or find songs online."
       }
     ],
-    "assetPattern": "\\.(exe|msi|dmg|zip|apk)$",
+    "assetPattern": "\\.(exe|msi|dmg|apk)$",
     "stack": [
       "Electron",
       "Node.js",
@@ -421,7 +421,7 @@
       "School dashboard and nutritional-status reports; the division office gets a consolidated view across schools.",
       "Works offline and syncs when an internet connection is available."
     ],
-    "assetPattern": "\\.(exe|msi|dmg|zip)$",
+    "assetPattern": "\\.(exe|msi|dmg)$",
     "stack": [
       "Electron",
       "React",
@@ -488,7 +488,7 @@
       "Nutritional status records and reports.",
       "School ID generation."
     ],
-    "assetPattern": "\\.(exe|msi|dmg|zip|apk)$",
+    "assetPattern": "\\.(exe|msi|dmg|apk)$",
     "stack": [
       "Electron",
       "React",

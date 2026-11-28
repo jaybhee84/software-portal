@@ -67,7 +67,7 @@
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const DEFAULT_PATTERN = '\\.(exe|msi|dmg|zip)$';
+const DEFAULT_PATTERN = '\\.(exe|msi|dmg)$';
 let apps = [], saved = '[]', current = -1, dirty = false, notice = null, rawWins = false;
 
 async function api(path, options = {}) {
@@ -207,10 +207,10 @@ $('#add').onclick = async () => {
       const name = titleCase(info.name);
       entry = { id: slug(info.name), name, initials: name.replace(/[^A-Za-z0-9 ]/g, '').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'AP', color: 'blue', category: apps[0]?.category || '', platform: 'Windows', summary: info.description, description: info.description, repo: info.repo, assetPattern: DEFAULT_PATTERN };
       // Guess the platform from the latest release's files.
-      const p = await api('/api/preview', json({ ...entry, assetPattern: '\\.(exe|msi|dmg|zip|apk)$' })).catch(() => null);
+      const p = await api('/api/preview', json({ ...entry, assetPattern: '\\.(exe|msi|dmg|apk)$' })).catch(() => null);
       const names = (p?.release?.assets || []).map(x => x.name.toLowerCase());
       const has = ext => names.some(n => n.endsWith(ext));
-      if (has('.apk')) entry.assetPattern = '\\.(exe|msi|dmg|zip|apk)$';
+      if (has('.apk')) entry.assetPattern = '\\.(exe|msi|dmg|apk)$';
       const platforms = [has('.exe') || has('.msi') ? 'Windows' : '', has('.dmg') ? 'macOS' : '', has('.apk') ? 'Android' : ''].filter(Boolean);
       if (platforms.length) entry.platform = platforms.join(' / ');
       notice = info.private ? { type: 'error', text: 'This repository is private. The site only lists public repositories; make it public or use a download link.' }
