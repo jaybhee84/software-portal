@@ -541,6 +541,34 @@
     "assetPattern": "\\.apk$"
   },
   {
+    "id": "zeeconvert-aio",
+    "logo": "/zeeconvert.png",
+    "name": "ZeeConvert-AIO",
+    "initials": "ZC",
+    "color": "violet",
+    "category": "Utilities",
+    "platform": "Windows",
+    "summary": "Convert documents, images, audio and video from the right-click menu.",
+    "description": "A Windows file converter that lives in the File Explorer right-click menu. Right-click a file, choose ZeeConvert-AIO and pick the target format. It converts Word, Excel and PowerPoint files, PDFs, images, audio and video, and can combine the images in a folder into one PDF.",
+    "requirements": "Windows 10 or 11. Microsoft Office is needed for document conversions. FFmpeg (for audio and video) is installed automatically during setup.",
+    "repo": "jaybhee84/ZeeConvert-AIO",
+    "usage": "Used whenever a file is in the wrong format: right-click it in File Explorer, choose the format, and the converted copy is saved next to the original.",
+    "audience": "Office staff who regularly convert documents, scans, photos and media files.",
+    "benefits": [
+      "No separate program to open and no uploading to online converters, so files stay on the computer.",
+      "The original file is never overwritten; the converted copy is saved beside it.",
+      "Several selected files can be converted at once."
+    ],
+    "features": [
+      "Documents: Word, Excel and PowerPoint to and from PDF, DOCX, DOC, ODT, RTF, TXT, HTML, XLSX, CSV, PPTX and more.",
+      "PDF: choose the paper size (A4, Letter, Legal, Folio), or save PDF pages as PNG or JPG images.",
+      "Images: PNG, JPG, WEBP, BMP, GIF, TIFF and ICO, or into PDF, Word and Excel.",
+      "Folders: right-click a folder to combine its images into one PDF.",
+      "Audio and video: MP4, MKV, MOV, WEBM, AVI, MP3, WAV, FLAC and more, including video to GIF or audio."
+    ],
+    "assetPattern": ".(exe|msi)$"
+  },
+  {
     "id": "epson-resetters",
     "logo": "/printers/l3210-icon.jpg",
     "name": "Epson Resetters",
