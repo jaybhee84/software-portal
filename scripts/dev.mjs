@@ -14,6 +14,8 @@ const server = http.createServer(async (req, res) => {
     if (/^\/screenshots\/[\w-]+\.png$/.test(path)) files[path] = [path.slice(1), 'image/png'];
     // Printer photos for Google Drive downloads.
     if (/^\/printers\/[\w-]+\.jpg$/.test(path)) files[path] = [path.slice(1), 'image/jpeg'];
+    // Logos added with the App Manager.
+    if (/^\/[\w-]+\.(png|svg)$/.test(path)) files[path] = [path.slice(1), path.endsWith('.svg') ? 'image/svg+xml' : 'image/png'];
     if (!files[path]) { res.statusCode = 404; return res.end('Not found'); }
     const [file, type] = files[path]; res.setHeader('Content-Type', type);
     res.end(await readFile(new URL(`../public/${file}`, import.meta.url)));

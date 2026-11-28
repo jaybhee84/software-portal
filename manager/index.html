@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App Manager</title>
+<style>
+  :root { --bg:#f7f7f8; --panel:#fff; --line:#e3e3e8; --text:#1d1d22; --muted:#6b6b76; --accent:#2563eb; --danger:#c0362c; --ok:#1a7f4b; font: 13px/1.45 "Segoe UI", system-ui, sans-serif; color: var(--text); }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto 1fr; background: var(--bg); }
+  header { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 14px; margin: 0 12px 0 0; white-space: nowrap; }
+  #paste { flex: 1; max-width: 640px; }
+  #state { margin-left: auto; color: var(--muted); white-space: nowrap; }
+  main { display: grid; grid-template-columns: 260px 1fr; min-height: 0; }
+  nav { border-right: 1px solid var(--line); background: var(--panel); overflow: auto; }
+  nav button { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 8px 12px; cursor: pointer; font: inherit; color: inherit; }
+  nav button:hover { background: #f1f1f4; }
+  nav button[aria-current="true"] { background: #e8effd; box-shadow: inset 3px 0 var(--accent); }
+  nav small { color: var(--muted); }
+  section { overflow: auto; padding: 16px 20px 40px; }
+  .empty { color: var(--muted); padding: 40px; text-align: center; }
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .bar h2 { font-size: 16px; margin: 0; flex: 1; }
+  fieldset { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 12px 14px; margin: 0 0 14px; }
+  legend { font-weight: 600; padding: 0 4px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 14px; }
+  .wide { grid-column: 1 / -1; }
+  label { display: flex; flex-direction: column; gap: 3px; font-weight: 500; }
+  label small { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 4px; }
+  input, select, textarea { font: inherit; padding: 5px 8px; border: 1px solid #cfcfd6; border-radius: 4px; background: #fff; color: inherit; min-height: 30px; }
+  textarea { resize: vertical; min-height: 60px; }
+  textarea.code { font-family: Consolas, monospace; font-size: 12px; min-height: 160px; }
+  input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .check { flex-direction: row; align-items: center; gap: 6px; }
+  .btn { font: inherit; padding: 5px 12px; min-height: 30px; border: 1px solid #cfcfd6; border-radius: 4px; background: #fff; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: #f1f1f4; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: #1d4fd0; }
+  .btn.danger { color: var(--danger); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { border-bottom: 1px solid var(--line); padding: 4px; text-align: left; vertical-align: top; }
+  th { font-weight: 500; color: var(--muted); font-size: 12px; }
+  td input { width: 100%; }
+  .preview { font-size: 12px; }
+  .preview li { margin: 2px 0; }
+  .msg { padding: 8px 12px; border-radius: 4px; margin-bottom: 12px; white-space: pre-wrap; }
+  .msg.error { background: #fdecea; color: var(--danger); }
+  .msg.ok { background: #e7f5ee; color: var(--ok); }
+  .logo { display: flex; gap: 10px; align-items: center; }
+  .logo img { width: 40px; height: 40px; object-fit: contain; border: 1px solid var(--line); border-radius: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>App Manager</h1>
+  <input id="paste" placeholder="Paste a GitHub repository or download link (Google Drive, MediaFire)" aria-label="Installer link">
+  <button class="btn primary" id="add">Add app</button>
+  <span id="state"></span>
+  <button class="btn primary" id="publish">Publish to site</button>
+</header>
+<main>
+  <nav id="list" aria-label="Apps"></nav>
+  <section id="editor"><div class="empty">Paste a link above to add an app, or choose an app on the left to edit it.</div></section>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const DEFAULT_PATTERN = '\\.(exe|msi|dmg|zip)$';
+let apps = [], saved = '[]', current = -1, dirty = false, notice = null, rawWins = false;
+
+async function api(path, options = {}) {
+  const r = await fetch(path, options);
+  const data = await r.json().catch(() => ({ error: 'Unexpected response.' }));
+  if (!r.ok) throw new Error(data.error || data.out || 'Request failed.');
+  return data;
+}
+const json = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+async function refreshStatus() {
+  const s = await api('/api/status').catch(e => ({ ok: false, out: e.message }));
+  $('#state').textContent = dirty ? 'Unsaved changes' : !s.ok ? 'Git unavailable' : s.changes.length ? `${s.changes.length} change(s) not published` : 'Site is up to date';
+}
+
+function renderList() {
+  $('#list').innerHTML = apps.map((a, i) => `<button data-i="${i}" aria-current="${i === current}"><b>${esc(a.name || '(untitled)')}</b><small>${esc(a.repo || (a.downloads ? `${a.downloads.length} download link(s)` : 'No installer source'))}</small></button>`).join('');
+}
+$('#list').onclick = e => { const b = e.target.closest('button'); if (b && confirmLeave()) { current = +b.dataset.i; notice = null; render(); } };
+const confirmLeave = () => !dirty || confirm('Discard unsaved changes?') && (discard(), true);
+function discard() { apps = JSON.parse(saved); dirty = false; if (current >= apps.length) current = -1; }
+
+const lines = v => (v || []).join('\n');
+const field = (key, label, hint = '', type = 'text', wide = false) => `<label class="${wide ? 'wide' : ''}"><span>${label}${hint ? `<small>${hint}</small>` : ''}</span><input name="${key}" type="${type}" value="${esc(apps[current][key])}"></label>`;
+const area = (key, label, hint = '', list = false) => `<label class="wide"><span>${label}${hint ? `<small>${hint}</small>` : ''}</span><textarea name="${key}" data-list="${list}">${esc(list ? lines(apps[current][key]) : apps[current][key])}</textarea></label>`;
+
+function render() {
+  renderList(); refreshStatus();
+  if (current < 0) { $('#editor').innerHTML = '<div class="empty">Paste a link above to add an app, or choose an app on the left to edit it.</div>'; return; }
+  const a = apps[current], categories = [...new Set(apps.map(x => x.category).filter(Boolean))];
+  $('#editor').innerHTML = `
+  ${notice ? `<div class="msg ${notice.type}">${esc(notice.text)}</div>` : ''}
+  <div class="bar"><h2>${esc(a.name || 'New app')}</h2>
+    <button class="btn" id="up" ${current === 0 ? 'disabled' : ''} title="Move up">↑</button>
+    <button class="btn" id="down" ${current === apps.length - 1 ? 'disabled' : ''} title="Move down">↓</button>
+    <button class="btn danger" id="remove">Remove</button>
+    <button class="btn primary" id="save">Save</button></div>
+  <form id="form" autocomplete="off">
+  <fieldset><legend>Listing</legend><div class="grid">
+    ${field('name', 'Name')}
+    ${field('id', 'ID', 'used in the page link')}
+    <label>Category<input name="category" list="cats" value="${esc(a.category)}"><datalist id="cats">${categories.map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
+    ${field('platform', 'Platform', 'e.g. Windows / macOS')}
+    <label>Card color<select name="color">${['blue', 'teal', 'violet', 'orange'].map(c => `<option ${a.color === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+    ${field('initials', 'Initials', 'shown when there is no logo')}
+    <div class="logo wide">${a.logo ? `<img src="/public${esc(a.logo)}" alt="">` : ''}<label><span>Logo<small>${esc(a.logo || 'none')}</small></span><input type="file" id="logo" accept=".png,.jpg,.jpeg,.svg,.webp"></label></div>
+    ${field('summary', 'Summary', 'one line on the card', 'text', true)}
+    <label class="check"><input type="checkbox" name="featured" ${a.featured ? 'checked' : ''}>Featured</label>
+  </div></fieldset>
+  <fieldset><legend>Installers</legend><div class="grid">
+    ${a.downloads ? `<div class="wide"><table><thead><tr><th>Label</th><th>File name</th><th>Link (Google Drive / MediaFire)</th><th>Note</th><th></th></tr></thead><tbody>${a.downloads.map((d, i) => `<tr data-d="${i}"><td><input data-k="label" value="${esc(d.label)}"></td><td><input data-k="name" value="${esc(d.name)}"></td><td><input data-k="url" value="${esc(d.url)}"></td><td><input data-k="note" value="${esc(d.note)}"></td><td><button type="button" class="btn danger" data-del="${i}">✕</button></td></tr>`).join('')}</tbody></table>
+      <p><button type="button" class="btn" id="adddl">Add download link</button></p></div>`
+    : `${field('repo', 'GitHub repository', 'public, owner/repo')}
+       ${field('assetPattern', 'Installer files', 'add |apk for Android')}`}
+    <div class="wide"><button type="button" class="btn" id="check">Check installers</button><div class="preview" id="preview"></div></div>
+  </div></fieldset>
+  <fieldset><legend>Details page</legend><div class="grid">
+    ${area('description', 'Description')}
+    ${field('requirements', 'Requirements', '', 'text', true)}
+    ${area('usage', 'How it is used')}
+    ${field('audience', 'Who it is for', '', 'text', true)}
+    ${area('features', 'Features', 'one per line', true)}
+    ${area('benefits', 'Benefits', 'one per line', true)}
+  </div></fieldset>
+  <details><summary>Advanced: all fields as JSON (screenshots, credits, stack…)</summary>
+    <textarea class="code wide" id="raw" style="width:100%">${esc(JSON.stringify(a, null, 2))}</textarea></details>
+  </form>`;
+  wire();
+}
+
+function readForm() {
+  const a = { ...apps[current] }, f = $('#form');
+  // Whichever was edited last wins: the Advanced JSON or the form.
+  if (rawWins) try { return JSON.parse($('#raw').value); } catch { throw new Error('The Advanced JSON is not valid.'); }
+  for (const el of f.querySelectorAll('[name]')) {
+    const k = el.name, v = el.type === 'checkbox' ? el.checked : el.dataset.list === 'true' ? el.value.split('\n').map(s => s.trim()).filter(Boolean) : el.value.trim();
+    if (v === '' || v === false || (Array.isArray(v) && !v.length)) delete a[k]; else a[k] = v;
+  }
+  if (a.downloads) a.downloads = [...f.querySelectorAll('tr[data-d]')].map(tr => {
+    const d = { ...apps[current].downloads[tr.dataset.d] };
+    for (const i of tr.querySelectorAll('[data-k]')) { if (i.value.trim()) d[i.dataset.k] = i.value.trim(); else delete d[i.dataset.k]; }
+    return d;
+  });
+  return a;
+}
+
+function wire() {
+  const f = $('#form');
+  rawWins = false;
+  f.oninput = e => { dirty = true; $('#state').textContent = 'Unsaved changes'; rawWins = e.target.id === 'raw'; if (!rawWins) try { $('#raw').value = JSON.stringify(readForm(), null, 2); } catch {} };
+  f.onsubmit = e => e.preventDefault();
+  $('#save').onclick = save;
+  $('#remove').onclick = async () => { if (!confirm(`Remove ${apps[current].name} from the site?`)) return; apps.splice(current, 1); current = -1; await persist(); };
+  $('#up').onclick = () => move(-1); $('#down').onclick = () => move(1);
+  $('#check').onclick = check;
+  $('#adddl')?.addEventListener('click', () => { apps[current] = readForm(); apps[current].downloads.push({ label: '', name: '', url: '' }); dirty = true; render(); });
+  f.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { apps[current] = readForm(); apps[current].downloads.splice(+b.dataset.del, 1); dirty = true; render(); });
+  $('#logo').onchange = async e => {
+    const file = e.target.files[0]; if (!file) return;
+    const id = (f.id.value || 'app').toLowerCase().replace(/[^a-z0-9-]/g, '-'), ext = file.name.split('.').pop().toLowerCase();
+    try { const r = await api(`/api/logo?name=${id}.${ext}`, { method: 'POST', body: file }); apps[current] = { ...readForm(), logo: r.path }; dirty = true; notice = { type: 'ok', text: `Logo saved as ${r.path}. Click Save to keep it.` }; render(); }
+    catch (err) { notice = { type: 'error', text: `Logo upload failed: ${err.message}` }; render(); }
+  };
+}
+
+async function check() {
+  const out = $('#preview'); out.textContent = 'Checking…';
+  try {
+    const a = readForm(), p = await api('/api/preview', json(a));
+    if (p.status === 'error') { out.innerHTML = `<div class="msg error">${esc(p.message)} (Is the repository public and does it have a published release?)</div>`; return; }
+    const assets = p.release?.assets || [];
+    out.innerHTML = !assets.length ? '<div class="msg error">No installers found. For GitHub, publish a release with installer files attached; for links, use a Google Drive or MediaFire link.</div>'
+      : `<div class="msg ok">Visitors will see${p.release.tag ? ` release ${esc(p.release.tag)} with` : ''} ${assets.length} installer(s):</div><ul>${assets.map(x => `<li>${esc(x.label || x.name)}${x.size ? ` · ${(x.size / 1048576).toFixed(1)} MB` : ''}</li>`).join('')}</ul>`;
+  } catch (e) { out.innerHTML = `<div class="msg error">${esc(e.message)}</div>`; }
+}
+
+function move(d) { apps[current] = readForm(); const [a] = apps.splice(current, 1); current += d; apps.splice(current, 0, a); persist(); }
+async function save() { try { apps[current] = readForm(); } catch (e) { notice = { type: 'error', text: e.message }; return render(); } await persist('Saved. Click "Publish to site" when you are ready.'); }
+async function persist(okText) {
+  try { await api('/api/apps', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(apps) }); dirty = false; saved = JSON.stringify(apps); notice = okText ? { type: 'ok', text: okText } : null; }
+  catch (e) { notice = { type: 'error', text: `Not saved: ${e.message}` }; }
+  render();
+}
+async function load() { apps = await api('/api/apps'); saved = JSON.stringify(apps); dirty = false; }
+
+const titleCase = s => s.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+$('#add').onclick = async () => {
+  const url = $('#paste').value.trim(); if (!url || !confirmLeave()) return;
+  const btn = $('#add'); btn.disabled = true;
+  try {
+    const info = await api('/api/inspect?url=' + encodeURIComponent(url));
+    if (info.error) throw new Error(info.error);
+    let entry;
+    if (info.kind === 'repo') {
+      if (apps.some(a => a.repo?.toLowerCase() === info.repo.toLowerCase())) throw new Error(`${info.repo} is already listed.`);
+      const name = titleCase(info.name);
+      entry = { id: slug(info.name), name, initials: name.replace(/[^A-Za-z0-9 ]/g, '').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'AP', color: 'blue', category: apps[0]?.category || '', platform: 'Windows', summary: info.description, description: info.description, repo: info.repo, assetPattern: DEFAULT_PATTERN };
+      // Guess the platform from the latest release's files.
+      const p = await api('/api/preview', json({ ...entry, assetPattern: '\\.(exe|msi|dmg|zip|apk)$' })).catch(() => null);
+      const names = (p?.release?.assets || []).map(x => x.name.toLowerCase());
+      const has = ext => names.some(n => n.endsWith(ext));
+      if (has('.apk')) entry.assetPattern = '\\.(exe|msi|dmg|zip|apk)$';
+      const platforms = [has('.exe') || has('.msi') ? 'Windows' : '', has('.dmg') ? 'macOS' : '', has('.apk') ? 'Android' : ''].filter(Boolean);
+      if (platforms.length) entry.platform = platforms.join(' / ');
+      notice = info.private ? { type: 'error', text: 'This repository is private. The site only lists public repositories; make it public or use a download link.' }
+        : { type: 'ok', text: names.length ? `Found ${names.length} installer file(s) in the latest release. Review the details, then Save.` : 'No release with installers was found yet. You can still save; installers appear on the site once a release is published.' };
+    } else {
+      const file = decodeURIComponent(url.split(/[?#]/)[0].split('/').filter(Boolean).filter(s => !['view', 'file'].includes(s)).pop() || 'Installer');
+      entry = { id: 'new-app', name: 'New app', initials: 'NA', color: 'blue', category: '', platform: 'Windows', summary: '', downloads: [{ label: 'Download', name: /\.\w{2,4}$/.test(file) ? file : 'Installer.exe', url }] };
+      notice = { type: 'ok', text: 'Fill in the name and details, check the installer, then Save.' };
+    }
+    let id = entry.id, n = 2; while (apps.some(a => a.id === id)) id = `${entry.id}-${n++}`; entry.id = id;
+    apps.push(entry); current = apps.length - 1; dirty = true; $('#paste').value = '';
+    render(); check();
+  } catch (e) { notice = { type: 'error', text: e.message }; render(); }
+  finally { btn.disabled = false; }
+};
+$('#paste').onkeydown = e => { if (e.key === 'Enter') $('#add').click(); };
+
+$('#publish').onclick = async () => {
+  if (dirty && !confirm('You have unsaved changes that will not be published. Continue?')) return;
+  const btn = $('#publish'); btn.disabled = true; btn.textContent = 'Publishing…';
+  try { const r = await api('/api/publish', json({ message: 'Update app catalog' })); notice = { type: 'ok', text: r.out === 'Nothing new to publish.' ? r.out : 'Published. The site updates in about a minute.' }; }
+  catch (e) { notice = { type: 'error', text: `Publish failed:\n${e.message}` }; }
+  btn.disabled = false; btn.textContent = 'Publish to site';
+  if (current < 0) { $('#editor').innerHTML = `<div class="msg ${notice.type}">${esc(notice.text)}</div>`; notice = null; renderList(); refreshStatus(); } else render();
+};
+window.onbeforeunload = e => { if (dirty) e.preventDefault(); };
+load().then(render).catch(e => { $('#editor').innerHTML = `<div class="msg error">Could not load apps.json: ${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>

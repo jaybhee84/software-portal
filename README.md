@@ -16,7 +16,9 @@ On Windows you can also double-click **START-WINDOWS.cmd**. If your npm installa
 
 ## 2. Connect your apps
 
-Edit **config.js** at the project root. Change the site name, tagline, and description. For each app, replace `repo: null` with your PUBLIC releases repository:
+**Easiest:** double-click **MANAGE-APPS.cmd**. Paste a GitHub repository link (for example `https://github.com/owner/app`) or a Google Drive / MediaFire link, click **Add app**, review the details, **Save**, then **Publish to site**. Publishing commits `apps.json` (and any new logo in `public/`) and pushes it, and Vercel redeploys automatically. Remove, reorder and edit apps the same way.
+
+The app list lives in **apps.json**; the site name, tagline, and description are in **config.js**. To edit by hand, each app uses `repo` for its PUBLIC releases repository:
 
 ```js
 repo: 'YOUR-GITHUB-USERNAME/tax-e-releases',
