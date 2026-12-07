@@ -23,6 +23,18 @@
     "description": "APE (Accounting & Payroll Engines) is a desktop workspace with three connected systems: Pay-E-Role for payroll and benefits, Tax-E for withholding tax, and BIR Forms for returns and tax certificates. Posted payroll feeds one shared tax ledger.",
     "requirements": "Windows, or macOS on Intel or Apple Silicon. Choose the matching installer below.",
     "repo": "buzzjay84/Project-APE",
+    "assetLabels": [
+      {
+        "match": "^ape-ui-setup.*\\.exe$",
+        "label": "Windows · For Implementing Units",
+        "note": "Installer for Implementing Units (IU)."
+      },
+      {
+        "match": "^ape-setup.*\\.exe$",
+        "label": "Windows · For SDO",
+        "note": "Installer for the Schools Division Office (SDO)."
+      }
+    ],
     "credits": [
       {
         "name": "Ariane F. Zerrudo, CPA, MPA",
