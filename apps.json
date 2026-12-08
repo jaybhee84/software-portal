@@ -370,6 +370,16 @@
         "match": "win-x64",
         "label": "Windows · App only",
         "note": "Smaller download without songs. Add your own song folders or find songs online."
+      },
+      {
+        "match": "Mobile.*\\.apk$",
+        "label": "Android · Phone and tablet",
+        "note": "For Android phones and tablets."
+      },
+      {
+        "match": "TV.*\\.apk$",
+        "label": "Android · TV",
+        "note": "For Android TV and TV boxes."
       }
     ],
     "assetPattern": "\\.(exe|msi|dmg|apk)$",
